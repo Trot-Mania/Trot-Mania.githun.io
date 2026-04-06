@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Troto — 새로운 가능성</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --black: #0d1b2a;
+    --white: #eef4fb;
+    --accent: #4a9eff;
+    --light: #cde0f5;
+  }
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Noto Sans KR', sans-serif; background: var(--white); color: var(--black); overflow-x: hidden; }
+
+  /* ── 관리자 플로팅 버튼 ── */
+  #admin-fab {
+    position: fixed; bottom: 2rem; right: 2rem; z-index: 9999;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    border: none; font-size: 1.4rem; cursor: pointer;
+    box-shadow: 0 4px 20px rgba(74,158,255,0.45);
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #admin-fab:hover { transform: scale(1.1); box-shadow: 0 6px 28px rgba(74,158,255,0.6); }
+
+  /* ── 관리자 모달 오버레이 ── */
+  #admin-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 10000;
+    background: rgba(13,27,42,0.7); backdrop-filter: blur(6px);
+    align-items: center; justify-content: center;
+  }
+  #admin-overlay.open { display: flex; }
+
+  /* ── 로그인 박스 ── */
+  #login-box {
+    background: #fff; border-radius: 16px;
+    padding: 2.5rem 2rem; width: 320px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    text-align: center;
+  }
+  #login-box h2 { font-size: 1.2rem; margin-bottom: 0.4rem; color: var(--black); }
+  #login-box p { font-size: 0.82rem; color: #888; margin-bottom: 1.5rem; }
+  #login-box input {
+    width: 100%; padding: 0.8rem 1rem;
+    border: 1.5px solid #dde6f0; border-radius: 8px;
+    font-size: 0.95rem; font-family: inherit;
+    outline: none; margin-bottom: 0.8rem;
+    transition: border-color 0.2s;
+  }
+  #login-box input:focus { border-color: var(--accent); }
+  #login-btn {
+    width: 100%; padding: 0.85rem;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 0.95rem; font-family: inherit;
+    font-weight: 500; cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  #login-btn:hover { opacity: 0.88; }
+  #login-error { color: #e05; font-size: 0.8rem; margin-top: 0.5rem; display: none; }
+  #close-overlay {
+    position: absolute; top: 1.2rem; right: 1.5rem;
+    background: none; border: none; font-size: 1.5rem;
+    color: #fff; cursor: pointer; opacity: 0.7;
+  }
+  #close-overlay:hover { opacity: 1; }
+
+  /* ── 관리자 패널 ── */
+  #admin-panel {
+    display: none;
+    background: #fff; border-radius: 16px;
+    width: min(680px, 95vw); max-height: 88vh;
+    overflow-y: auto; padding: 2rem;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    position: relative;
+  }
+  #admin-panel.open { display: block; }
+  .panel-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1.5rem; padding-bottom: 1rem;
+    border-bottom: 2px solid var(--light);
+  }
+  .panel-header h2 { font-size: 1.15rem; color: var(--black); }
+  .panel-header span { font-size: 0.75rem; color: #888; }
+  #close-panel {
+    background: none; border: none; font-size: 1.4rem;
+    cursor: pointer; color: #aaa; transition: color 0.2s;
+  }
+  #close-panel:hover { color: var(--black); }
+
+  /* 탭 */
+  .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 0.5rem 1.1rem; border-radius: 20px;
+    border: 1.5px solid #dde6f0; background: #fff;
+    font-size: 0.82rem; cursor: pointer; font-family: inherit;
+    color: #555; transition: all 0.2s;
+  }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* 필드 */
+  .field-group { margin-bottom: 1.2rem; }
+  .field-group label {
+    display: block; font-size: 0.75rem;
+    font-weight: 500; color: #666;
+    letter-spacing: 0.08em; margin-bottom: 0.4rem;
+    text-transform: uppercase;
+  }
+  .field-group input, .field-group textarea {
+    width: 100%; padding: 0.7rem 0.9rem;
+    border: 1.5px solid #dde6f0; border-radius: 8px;
+    font-size: 0.92rem; font-family: inherit;
+    outline: none; transition: border-color 0.2s;
+    color: var(--black);
+  }
+  .field-group input:focus, .field-group textarea:focus { border-color: var(--accent); }
+  .field-group textarea { height: 80px; resize: vertical; }
+
+  /* 카드 리스트 (가치/팀) */
+  .card-list { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1rem; }
+  .edit-card {
+    border: 1.5px solid #dde6f0; border-radius: 10px;
+    padding: 1rem; position: relative; background: #fafcff;
+  }
+  .edit-card .card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  .edit-card .delete-card {
+    position: absolute; top: 0.6rem; right: 0.6rem;
+    background: none; border: none; font-size: 1rem;
+    color: #ccc; cursor: pointer; transition: color 0.2s;
+  }
+  .edit-card .delete-card:hover { color: #e05; }
+  .add-card-btn {
+    padding: 0.6rem 1.2rem; border: 1.5px dashed #bbd3ee;
+    border-radius: 8px; background: none; color: var(--accent);
+    font-size: 0.85rem; cursor: pointer; font-family: inherit;
+    transition: all 0.2s; width: 100%;
+  }
+  .add-card-btn:hover { background: #eef4fb; }
+
+  /* 저장 버튼 */
+  .save-btn {
+    width: 100%; padding: 0.9rem;
+    background: var(--black); color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 0.95rem; font-family: inherit;
+    font-weight: 500; cursor: pointer;
+    transition: background 0.2s;
+    margin-top: 1.2rem;
+  }
+  .save-btn:hover { background: var(--accent); }
+  .save-toast {
+    text-align: center; font-size: 0.82rem;
+    color: #2a9d5c; margin-top: 0.6rem;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .save-toast.show { opacity: 1; }
+
+  /* ── 섹션 편집 하이라이트 ── */
+  body.edit-mode [data-editable] {
+    outline: 2px dashed rgba(74,158,255,0.4);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  /* ════════════════════════════════
+     홈페이지 본체 스타일
+  ════════════════════════════════ */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1.5rem 4rem;
+    background: rgba(238,244,251,0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem; font-weight: 700;
+    letter-spacing: 0.05em; color: var(--black); text-decoration: none;
+  }
+  .logo span { color: var(--accent); }
+  nav ul { list-style: none; display: flex; gap: 2.5rem; }
+  nav ul a {
+    font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--black); text-decoration: none; opacity: 0.7; transition: opacity 0.2s;
+  }
+  nav ul a:hover { opacity: 1; }
+
+  .hero {
+    min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr;
+    align-items: center; padding: 8rem 4rem 4rem; gap: 4rem;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; top: -20%; right: -10%;
+    width: 600px; height: 600px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(74,158,255,0.13) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-label {
+    font-size: 0.75rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--accent); font-weight: 500; margin-bottom: 1.5rem;
+    opacity: 0; animation: fadeUp 0.8s ease forwards 0.2s;
+  }
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.8rem, 5vw, 4.5rem); line-height: 1.15;
+    font-weight: 700; margin-bottom: 1.8rem;
+    opacity: 0; animation: fadeUp 0.8s ease forwards 0.4s;
+  }
+  .hero h1 em { font-style: italic; color: var(--accent); }
+  .hero-desc {
+    font-size: 1.05rem; line-height: 1.9; color: #345470;
+    font-weight: 300; max-width: 480px; margin-bottom: 2.5rem;
+    opacity: 0; animation: fadeUp 0.8s ease forwards 0.6s;
+  }
+  .btn-group {
+    display: flex; gap: 1rem; align-items: center;
+    opacity: 0; animation: fadeUp 0.8s ease forwards 0.8s;
+  }
+  .btn-primary {
+    padding: 0.9rem 2.2rem; background: var(--black); color: var(--white);
+    font-size: 0.85rem; letter-spacing: 0.1em; text-transform: uppercase;
+    border: none; cursor: pointer; font-family: 'Noto Sans KR', sans-serif;
+    font-weight: 500; transition: background 0.3s, transform 0.2s;
+    text-decoration: none; display: inline-block;
+  }
+  .btn-primary:hover { background: var(--accent); transform: translateY(-2px); }
+  .btn-text {
+    font-size: 0.85rem; color: var(--black); opacity: 0.6;
+    cursor: pointer; transition: opacity 0.2s; text-decoration: none;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .btn-text:hover { opacity: 1; }
+  .btn-text::after { content: '→'; transition: transform 0.2s; }
+  .btn-text:hover::after { transform: translateX(4px); }
+
+  .hero-visual { opacity: 0; animation: fadeIn 1.2s ease forwards 0.6s; }
+  .hero-card {
+    background: var(--black); color: var(--white);
+    padding: 3rem; position: relative; overflow: hidden;
+  }
+  .hero-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 3px; background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .hero-card-tag {
+    font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 2rem;
+  }
+  .hero-card h2 {
+    font-family: 'Playfair Display', serif; font-size: 2rem;
+    font-weight: 400; line-height: 1.3; margin-bottom: 2rem;
+  }
+  .stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;
+    margin-top: 2.5rem; padding-top: 2rem;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .stat-num { font-family: 'Playfair Display', serif; font-size: 2.2rem; color: var(--accent); font-weight: 700; }
+  .stat-label { font-size: 0.75rem; color: rgba(255,255,255,0.5); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 0.3rem; }
+
+  .divider {
+    padding: 1.8rem 4rem; display: flex; align-items: center;
+    background: var(--black); color: var(--white); overflow: hidden;
+  }
+  .ticker {
+    display: flex; gap: 4rem; white-space: nowrap;
+    animation: ticker 20s linear infinite;
+    font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.5;
+  }
+  .ticker span { color: var(--accent); }
+  @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+  .about {
+    padding: 8rem 4rem; display: grid;
+    grid-template-columns: 1fr 2fr; gap: 6rem; align-items: start;
+  }
+  .section-num {
+    font-family: 'Playfair Display', serif; font-size: 5rem;
+    color: var(--light); font-weight: 700; line-height: 1;
+  }
+  .section-title {
+    font-size: 0.75rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 1.5rem;
+  }
+  .about h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 3vw, 2.8rem); line-height: 1.3; margin-bottom: 1.5rem;
+  }
+  .about p { color: #345470; font-size: 1rem; line-height: 1.9; font-weight: 300; margin-bottom: 1.2rem; }
+
+  .values { padding: 6rem 4rem; background: var(--black); color: var(--white); }
+  .values-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4rem; }
+  .values h2 { font-family: 'Playfair Display', serif; font-size: clamp(2rem, 3.5vw, 3rem); }
+  .values-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(255,255,255,0.1); }
+  .value-item {
+    padding: 3rem 2.5rem; border-right: 1px solid rgba(255,255,255,0.08);
+    border-bottom: 1px solid rgba(255,255,255,0.08); transition: background 0.3s;
+  }
+  .value-item:hover { background: rgba(74,158,255,0.07); }
+  .value-icon { font-size: 1.8rem; margin-bottom: 1.5rem; }
+  .value-item h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; margin-bottom: 0.8rem; font-weight: 400; }
+  .value-item p { font-size: 0.9rem; color: rgba(255,255,255,0.45); line-height: 1.8; font-weight: 300; }
+
+  .team { padding: 8rem 4rem; }
+  .team-header { margin-bottom: 4rem; }
+  .team-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; }
+  .team-card { overflow: hidden; }
+  .team-photo {
+    width: 100%; aspect-ratio: 3/4; background: var(--light);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3rem; position: relative; overflow: hidden; transition: transform 0.4s;
+  }
+  .team-card:hover .team-photo { transform: scale(1.03); }
+  .team-photo-overlay { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,0.5)); }
+  .team-info { padding: 1.2rem 0; }
+  .team-name { font-family: 'Playfair Display', serif; font-size: 1.1rem; margin-bottom: 0.3rem; }
+  .team-role { font-size: 0.78rem; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .contact {
+    padding: 8rem 4rem; background: var(--black); color: var(--white);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6rem; align-items: center;
+  }
+  .contact h2 { font-family: 'Playfair Display', serif; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.2; margin-bottom: 1.5rem; }
+  .contact-info p { color: rgba(255,255,255,0.5); font-size: 1rem; line-height: 1.8; font-weight: 300; margin-bottom: 2rem; }
+  .contact-detail { color: rgba(255,255,255,0.35); font-size: 0.85rem; line-height: 2; }
+  .contact-form { display: flex; flex-direction: column; gap: 1.2rem; }
+  .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .form-group label { font-size: 0.72rem; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.4); }
+  .form-group input, .form-group textarea {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    color: var(--white); padding: 0.9rem 1.2rem; font-size: 0.95rem;
+    font-family: 'Noto Sans KR', sans-serif; outline: none; transition: border-color 0.2s; resize: none;
+  }
+  .form-group input:focus, .form-group textarea:focus { border-color: var(--accent); }
+  .form-group textarea { height: 120px; }
+  .btn-submit {
+    padding: 1rem 2.5rem; background: var(--accent); color: var(--black);
+    font-family: 'Noto Sans KR', sans-serif; font-size: 0.85rem; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase; border: none; cursor: pointer;
+    transition: opacity 0.2s, transform 0.2s; align-self: flex-start;
+  }
+  .btn-submit:hover { opacity: 0.85; transform: translateY(-2px); }
+
+  footer {
+    padding: 2.5rem 4rem; background: #060e17; color: rgba(255,255,255,0.3);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.8rem; letter-spacing: 0.05em;
+  }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .reveal { opacity: 0; transform: translateY(30px); transition: opacity 0.8s ease, transform 0.8s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  @media (max-width: 900px) {
+    nav { padding: 1.2rem 2rem; }
+    nav ul { display: none; }
+    .hero, .about, .contact { grid-template-columns: 1fr; padding: 6rem 2rem 3rem; }
+    .values, .team { padding: 4rem 2rem; }
+    .values-grid, .team-grid { grid-template-columns: 1fr 1fr; }
+    .hero-visual { display: none; }
+    footer { padding: 2rem; flex-direction: column; gap: 1rem; text-align: center; }
+    #admin-fab { bottom: 1.2rem; right: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════ 관리자 플로팅 버튼 ════ -->
+<button id="admin-fab" title="관리자 패널">⚙️</button>
+
+<!-- ════ 관리자 오버레이 ════ -->
+<div id="admin-overlay">
+  <button id="close-overlay">✕</button>
+
+  <!-- 로그인 박스 -->
+  <div id="login-box">
+    <h2>🔒 관리자 로그인</h2>
+    <p>비밀번호를 입력해주세요</p>
+    <input type="password" id="pw-input" placeholder="비밀번호" onkeydown="if(event.key==='Enter')doLogin()">
+    <button id="login-btn" onclick="doLogin()">로그인</button>
+    <div id="login-error">❌ 비밀번호가 틀렸습니다</div>
+  </div>
+
+  <!-- 관리자 패널 -->
+  <div id="admin-panel">
+    <div class="panel-header">
+      <div>
+        <h2>✏️ 홈페이지 편집</h2>
+        <span>변경 후 저장버튼을 누르면 즉시 반영됩니다</span>
+      </div>
+      <button id="close-panel">✕</button>
+    </div>
+
+    <!-- 탭 -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-basic')">기본정보</button>
+      <button class="tab-btn" onclick="switchTab('tab-about')">소개</button>
+      <button class="tab-btn" onclick="switchTab('tab-values')">가치항목</button>
+      <button class="tab-btn" onclick="switchTab('tab-team')">팀원</button>
+      <button class="tab-btn" onclick="switchTab('tab-contact')">연락처</button>
+    </div>
+
+    <!-- 기본정보 탭 -->
+    <div class="tab-content active" id="tab-basic">
+      <div class="field-group">
+        <label>회사/브랜드 이름</label>
+        <input type="text" id="f-name" placeholder="Troto">
+      </div>
+      <div class="field-group">
+        <label>상단 작은 라벨 (예: Since 2020 · Seoul)</label>
+        <input type="text" id="f-label">
+      </div>
+      <div class="field-group">
+        <label>메인 헤드라인 (줄바꿈은 | 사용)</label>
+        <input type="text" id="f-headline" placeholder="더 나은 내일을|함께 만듭니다">
+      </div>
+      <div class="field-group">
+        <label>메인 설명 문구</label>
+        <textarea id="f-desc"></textarea>
+      </div>
+      <div class="field-group">
+        <label>버튼 텍스트</label>
+        <input type="text" id="f-btn">
+      </div>
+      <button class="save-btn" onclick="saveBasic()">💾 저장하기</button>
+      <div class="save-toast" id="toast-basic">✅ 저장되었습니다!</div>
+    </div>
+
+    <!-- 소개 탭 -->
+    <div class="tab-content" id="tab-about">
+      <div class="field-group">
+        <label>소개 제목 (줄바꿈은 | 사용)</label>
+        <input type="text" id="f-about-title">
+      </div>
+      <div class="field-group">
+        <label>소개 본문 1</label>
+        <textarea id="f-about-p1"></textarea>
+      </div>
+      <div class="field-group">
+        <label>소개 본문 2</label>
+        <textarea id="f-about-p2"></textarea>
+      </div>
+      <button class="save-btn" onclick="saveAbout()">💾 저장하기</button>
+      <div class="save-toast" id="toast-about">✅ 저장되었습니다!</div>
+    </div>
+
+    <!-- 가치 탭 -->
+    <div class="tab-content" id="tab-values">
+      <div class="field-group">
+        <label>섹션 제목</label>
+        <input type="text" id="f-values-title">
+      </div>
+      <div class="card-list" id="values-list"></div>
+      <button class="add-card-btn" onclick="addValue()">＋ 항목 추가</button>
+      <button class="save-btn" onclick="saveValues()">💾 저장하기</button>
+      <div class="save-toast" id="toast-values">✅ 저장되었습니다!</div>
+    </div>
+
+    <!-- 팀 탭 -->
+    <div class="tab-content" id="tab-team">
+      <div class="card-list" id="team-list"></div>
+      <button class="add-card-btn" onclick="addTeam()">＋ 팀원 추가</button>
+      <button class="save-btn" onclick="saveTeam()">💾 저장하기</button>
+      <div class="save-toast" id="toast-team">✅ 저장되었습니다!</div>
+    </div>
+
+    <!-- 연락처 탭 -->
+    <div class="tab-content" id="tab-contact">
+      <div class="field-group">
+        <label>연락처 제목 (줄바꿈은 | 사용)</label>
+        <input type="text" id="f-contact-title">
+      </div>
+      <div class="field-group">
+        <label>연락처 설명</label>
+        <textarea id="f-contact-desc"></textarea>
+      </div>
+      <div class="field-group">
+        <label>주소</label>
+        <input type="text" id="f-addr">
+      </div>
+      <div class="field-group">
+        <label>이메일</label>
+        <input type="text" id="f-email">
+      </div>
+      <div class="field-group">
+        <label>전화번호</label>
+        <input type="text" id="f-phone">
+      </div>
+      <button class="save-btn" onclick="saveContact()">💾 저장하기</button>
+      <div class="save-toast" id="toast-contact">✅ 저장되었습니다!</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ 홈페이지 본체 ════ -->
+<nav>
+  <a href="#" class="logo" id="nav-logo">Tro<span>t</span>o</a>
+  <ul>
+    <li><a href="#about">소개</a></li>
+    <li><a href="#values">가치</a></li>
+    <li><a href="#team">팀</a></li>
+    <li><a href="#contact">문의</a></li>
+  </ul>
+</nav>
+
+<section class="hero">
+  <div class="hero-content">
+    <p class="hero-label" id="hero-label">Since 2020 · Seoul, Korea</p>
+    <h1 id="hero-h1">더 나은 내일을<br><em>함께</em> 만듭니다</h1>
+    <p class="hero-desc" id="hero-desc">Troto는 기술과 창의성이 만나는 지점에서 혁신적인 디지털 솔루션을 제공합니다. 우리는 고객의 비전을 현실로 만들어드립니다.</p>
+    <div class="btn-group">
+      <a href="#contact" class="btn-primary" id="hero-btn">프로젝트 시작하기</a>
+      <a href="#about" class="btn-text">더 알아보기</a>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="hero-card">
+      <p class="hero-card-tag">Our Impact</p>
+      <h2>신뢰와 혁신으로<br>성장하는 파트너</h2>
+      <div class="stats">
+        <div><div class="stat-num">200+</div><div class="stat-label">완료 프로젝트</div></div>
+        <div><div class="stat-num">98%</div><div class="stat-label">고객 만족도</div></div>
+        <div><div class="stat-num">50+</div><div class="stat-label">글로벌 파트너</div></div>
+        <div><div class="stat-num">5년</div><div class="stat-label">업계 경력</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider">
+  <div class="ticker">
+    <span>Innovation</span> · 혁신 · <span>Design</span> · 디자인 · <span>Strategy</span> · 전략 · <span>Growth</span> · 성장 ·
+    <span>Innovation</span> · 혁신 · <span>Design</span> · 디자인 · <span>Strategy</span> · 전략 · <span>Growth</span> · 성장 ·
+  </div>
+</div>
+
+<section class="about" id="about">
+  <div><div class="section-num">01</div></div>
+  <div class="reveal">
+    <p class="section-title">About</p>
+    <h2 id="about-title">아이디어를 현실로,<br>비전을 가치로</h2>
+    <p id="about-p1">Troto는 2020년 서울에서 시작한 디지털 혁신 기업입니다. 우리는 단순한 서비스 제공을 넘어 고객과 함께 성장하는 진정한 파트너를 지향합니다.</p>
+    <p id="about-p2">최신 기술과 창의적인 사고를 결합하여 비즈니스의 디지털 전환을 이끌고 있습니다. 브랜딩부터 서비스 개발까지, 전 과정을 함께합니다.</p>
+  </div>
+</section>
+
+<section class="values" id="values">
+  <div class="values-header">
+    <div>
+      <p class="section-title" style="color:var(--accent)">Our Values</p>
+      <h2 id="values-title">우리가 믿는 것들</h2>
+    </div>
+  </div>
+  <div class="values-grid" id="values-grid">
+    <div class="value-item reveal">
+      <div class="value-icon">◈</div>
+      <h3>혁신 Innovation</h3>
+      <p>변화를 두려워하지 않습니다. 끊임없이 새로운 방법을 탐구하고, 더 나은 솔루션을 만들어냅니다.</p>
+    </div>
+    <div class="value-item reveal">
+      <div class="value-icon">◇</div>
+      <h3>신뢰 Trust</h3>
+      <p>고객과의 약속을 지킵니다. 투명한 소통과 일관된 결과물로 깊은 신뢰 관계를 쌓아갑니다.</p>
+    </div>
+    <div class="value-item reveal">
+      <div class="value-icon">△</div>
+      <h3>성장 Growth</h3>
+      <p>함께 성장합니다. 고객의 성공이 우리의 성공이며, 모든 프로젝트에 최선을 다합니다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="team" id="team">
+  <div class="team-header reveal">
+    <p class="section-title">Our Team</p>
+    <h2 style="font-family:'Playfair Display',serif;font-size:clamp(1.8rem,3vw,2.8rem)">최고의 팀이 함께합니다</h2>
+  </div>
+  <div class="team-grid" id="team-grid">
+    <div class="team-card reveal">
+      <div class="team-photo" style="background:#d6e4f5;"><span style="font-size:3.5rem;">👩‍💼</span><div class="team-photo-overlay"></div></div>
+      <div class="team-info"><div class="team-name">김서연</div><div class="team-role">CEO & Founder</div></div>
+    </div>
+    <div class="team-card reveal">
+      <div class="team-photo" style="background:#d6dff5;"><span style="font-size:3.5rem;">👨‍💻</span><div class="team-photo-overlay"></div></div>
+      <div class="team-info"><div class="team-name">이준혁</div><div class="team-role">CTO</div></div>
+    </div>
+    <div class="team-card reveal">
+      <div class="team-photo" style="background:#d6edf5;"><span style="font-size:3.5rem;">👩‍🎨</span><div class="team-photo-overlay"></div></div>
+      <div class="team-info"><div class="team-name">박민지</div><div class="team-role">Head of Design</div></div>
+    </div>
+    <div class="team-card reveal">
+      <div class="team-photo" style="background:#d8d6f5;"><span style="font-size:3.5rem;">👨‍📊</span><div class="team-photo-overlay"></div></div>
+      <div class="team-info"><div class="team-name">최동우</div><div class="team-role">Strategy Lead</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <div class="contact-info reveal">
+    <p class="section-title" style="color:rgba(74,158,255,0.9)">Get In Touch</p>
+    <h2 id="contact-title">프로젝트를<br>시작해볼까요?</h2>
+    <p id="contact-desc">어떤 아이디어든 환영합니다. 작은 질문부터 큰 프로젝트까지, 언제든 연락주세요.</p>
+    <div class="contact-detail">
+      📍 <span id="c-addr">서울시 강남구 테헤란로</span><br>
+      📧 <span id="c-email">hello@troto.kr</span><br>
+      📞 <span id="c-phone">02-1234-5678</span>
+    </div>
+  </div>
+  <div class="reveal">
+    <div class="contact-form">
+      <div class="form-group"><label>이름</label><input type="text" placeholder="홍길동"></div>
+      <div class="form-group"><label>이메일</label><input type="email" placeholder="hello@example.com"></div>
+      <div class="form-group"><label>메시지</label><textarea placeholder="어떤 프로젝트를 계획 중이신가요?"></textarea></div>
+      <button class="btn-submit" onclick="alert('메시지가 전송되었습니다!')">보내기</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <a href="#" class="logo" id="footer-logo" style="font-family:'Playfair Display',serif;text-decoration:none;color:rgba(255,255,255,0.5);">Troto</a>
+  <span id="footer-copy">© 2026 Troto. All rights reserved.</span>
+</footer>
+
+<script>
+// ── 비밀번호 (여기서 변경 가능) ──
+const ADMIN_PW = '1234';
+
+// ── 로그인 ──
+function doLogin() {
+  const pw = document.getElementById('pw-input').value;
+  if (pw === ADMIN_PW) {
+    document.getElementById('login-box').style.display = 'none';
+    document.getElementById('admin-panel').classList.add('open');
+    loadAllFields();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+    document.getElementById('pw-input').value = '';
+  }
+}
+
+// ── 오버레이 열기/닫기 ──
+document.getElementById('admin-fab').onclick = () => {
+  document.getElementById('login-box').style.display = 'block';
+  document.getElementById('admin-panel').classList.remove('open');
+  document.getElementById('pw-input').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  document.getElementById('admin-overlay').classList.add('open');
+};
+document.getElementById('close-overlay').onclick = closeOverlay;
+document.getElementById('close-panel').onclick = closeOverlay;
+document.getElementById('admin-overlay').onclick = (e) => { if (e.target === e.currentTarget) closeOverlay(); };
+function closeOverlay() {
+  document.getElementById('admin-overlay').classList.remove('open');
+}
+
+// ── 탭 전환 ──
+function switchTab(id) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── 토스트 ──
+function showToast(id) {
+  const t = document.getElementById(id);
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── 필드 초기값 불러오기 ──
+function loadAllFields() {
+  // 기본
+  document.getElementById('f-name').value = document.getElementById('nav-logo').innerText;
+  document.getElementById('f-label').value = document.getElementById('hero-label').innerText;
+  document.getElementById('f-headline').value = document.getElementById('hero-h1').innerText.replace('\n','|');
+  document.getElementById('f-desc').value = document.getElementById('hero-desc').innerText;
+  document.getElementById('f-btn').value = document.getElementById('hero-btn').innerText;
+  // 소개
+  document.getElementById('f-about-title').value = document.getElementById('about-title').innerText.replace('\n','|');
+  document.getElementById('f-about-p1').value = document.getElementById('about-p1').innerText;
+  document.getElementById('f-about-p2').value = document.getElementById('about-p2').innerText;
+  // 가치
+  document.getElementById('f-values-title').value = document.getElementById('values-title').innerText;
+  loadValueCards();
+  // 팀
+  loadTeamCards();
+  // 연락처
+  document.getElementById('f-contact-title').value = document.getElementById('contact-title').innerText.replace('\n','|');
+  document.getElementById('f-contact-desc').value = document.getElementById('contact-desc').innerText;
+  document.getElementById('f-addr').value = document.getElementById('c-addr').innerText;
+  document.getElementById('f-email').value = document.getElementById('c-email').innerText;
+  document.getElementById('f-phone').value = document.getElementById('c-phone').innerText;
+}
+
+// ── 기본정보 저장 ──
+function saveBasic() {
+  const name = document.getElementById('f-name').value;
+  document.getElementById('nav-logo').innerHTML = name.slice(0,-1) + '<span>' + name.slice(-1) + '</span>';
+  document.getElementById('footer-logo').innerText = name;
+  document.getElementById('footer-copy').innerText = '© 2026 ' + name + '. All rights reserved.';
+  document.getElementById('hero-label').innerText = document.getElementById('f-label').value;
+  const hl = document.getElementById('f-headline').value.split('|');
+  document.getElementById('hero-h1').innerHTML = hl[0] + (hl[1] ? '<br><em>' + hl[1] + '</em>' : '');
+  document.getElementById('hero-desc').innerText = document.getElementById('f-desc').value;
+  document.getElementById('hero-btn').innerText = document.getElementById('f-btn').value;
+  showToast('toast-basic');
+}
+
+// ── 소개 저장 ──
+function saveAbout() {
+  const t = document.getElementById('f-about-title').value.split('|');
+  document.getElementById('about-title').innerHTML = t[0] + (t[1] ? '<br>' + t[1] : '');
+  document.getElementById('about-p1').innerText = document.getElementById('f-about-p1').value;
+  document.getElementById('about-p2').innerText = document.getElementById('f-about-p2').value;
+  showToast('toast-about');
+}
+
+// ── 가치 카드 ──
+let valueData = [];
+function loadValueCards() {
+  const items = document.querySelectorAll('#values-grid .value-item');
+  valueData = Array.from(items).map(el => ({
+    icon: el.querySelector('.value-icon').innerText,
+    title: el.querySelector('h3').innerText,
+    desc: el.querySelector('p').innerText
+  }));
+  renderValueCards();
+}
+function renderValueCards() {
+  const list = document.getElementById('values-list');
+  list.innerHTML = '';
+  valueData.forEach((v, i) => {
+    list.innerHTML += `
+      <div class="edit-card">
+        <button class="delete-card" onclick="removeValue(${i})">🗑</button>
+        <div class="card-row">
+          <div class="field-group"><label>아이콘(이모지)</label><input value="${v.icon}" oninput="valueData[${i}].icon=this.value"></div>
+          <div class="field-group"><label>제목</label><input value="${v.title}" oninput="valueData[${i}].title=this.value"></div>
+        </div>
+        <div class="field-group"><label>설명</label><textarea oninput="valueData[${i}].desc=this.value">${v.desc}</textarea></div>
+      </div>`;
+  });
+}
+function addValue() {
+  valueData.push({ icon: '★', title: '새 항목', desc: '설명을 입력하세요.' });
+  renderValueCards();
+}
+function removeValue(i) {
+  valueData.splice(i, 1);
+  renderValueCards();
+}
+function saveValues() {
+  document.getElementById('values-title').innerText = document.getElementById('f-values-title').value;
+  const grid = document.getElementById('values-grid');
+  grid.innerHTML = valueData.map(v => `
+    <div class="value-item reveal visible">
+      <div class="value-icon">${v.icon}</div>
+      <h3>${v.title}</h3>
+      <p>${v.desc}</p>
+    </div>`).join('');
+  showToast('toast-values');
+}
+
+// ── 팀 카드 ──
+let teamData = [];
+const emojis = ['👩‍💼','👨‍💻','👩‍🎨','👨‍📊','👩‍🔬','👨‍🎤','👩‍💻','👨‍🏫'];
+function loadTeamCards() {
+  const items = document.querySelectorAll('#team-grid .team-card');
+  teamData = Array.from(items).map(el => ({
+    emoji: el.querySelector('.team-photo span').innerText,
+    name: el.querySelector('.team-name').innerText,
+    role: el.querySelector('.team-role').innerText
+  }));
+  renderTeamCards();
+}
+function renderTeamCards() {
+  const list = document.getElementById('team-list');
+  list.innerHTML = '';
+  teamData.forEach((m, i) => {
+    list.innerHTML += `
+      <div class="edit-card">
+        <button class="delete-card" onclick="removeTeam(${i})">🗑</button>
+        <div class="card-row">
+          <div class="field-group"><label>이모지 아바타</label><input value="${m.emoji}" oninput="teamData[${i}].emoji=this.value"></div>
+          <div class="field-group"><label>이름</label><input value="${m.name}" oninput="teamData[${i}].name=this.value"></div>
+        </div>
+        <div class="field-group"><label>직책/역할</label><input value="${m.role}" oninput="teamData[${i}].role=this.value"></div>
+      </div>`;
+  });
+}
+function addTeam() {
+  teamData.push({ emoji: '🙂', name: '이름', role: '직책' });
+  renderTeamCards();
+}
+function removeTeam(i) {
+  teamData.splice(i, 1);
+  renderTeamCards();
+}
+function saveTeam() {
+  const grid = document.getElementById('team-grid');
+  const bgColors = ['#d6e4f5','#d6dff5','#d6edf5','#d8d6f5','#d6f5e4','#f5e4d6'];
+  grid.innerHTML = teamData.map((m, i) => `
+    <div class="team-card reveal visible">
+      <div class="team-photo" style="background:${bgColors[i%bgColors.length]}">
+        <span style="font-size:3.5rem;">${m.emoji}</span>
+        <div class="team-photo-overlay"></div>
+      </div>
+      <div class="team-info">
+        <div class="team-name">${m.name}</div>
+        <div class="team-role">${m.role}</div>
+      </div>
+    </div>`).join('');
+  showToast('toast-team');
+}
+
+// ── 연락처 저장 ──
+function saveContact() {
+  const t = document.getElementById('f-contact-title').value.split('|');
+  document.getElementById('contact-title').innerHTML = t[0] + (t[1] ? '<br>' + t[1] : '');
+  document.getElementById('contact-desc').innerText = document.getElementById('f-contact-desc').value;
+  document.getElementById('c-addr').innerText = document.getElementById('f-addr').value;
+  document.getElementById('c-email').innerText = document.getElementById('f-email').value;
+  document.getElementById('c-phone').innerText = document.getElementById('f-phone').value;
+  showToast('toast-contact');
+}
+
+// ── 스크롤 reveal ──
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((e, i) => {
+    if (e.isIntersecting) setTimeout(() => e.target.classList.add('visible'), i * 80);
+  });
+}, { threshold: 0.15 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
